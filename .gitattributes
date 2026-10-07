@@ -1,0 +1,2 @@
+# Exclude stylesheets from GitHub's language stats (styling, not logic)
+*.css linguist-detectable=false
