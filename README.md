@@ -53,8 +53,8 @@ Each of these is an explicit tradeoff for the constraints above. Longer write-up
 ## Performance
 
 Tested locally on a MacBook Pro (M-series, 16GB RAM) with the LINE forward call mocked
-(`LOAD_TEST=1`) and a per-visitor send rate of one message every 6s — matching the
-frontend's 5s cooldown.
+(`LOAD_TEST=1`) and a per-visitor send rate of one message every 6s, roughly the pace
+of a person typing short messages.
 
 ### Test profile
 
@@ -92,7 +92,7 @@ Known and accepted, not hidden:
 
 - **No persistence.** Server restart drops all active conversations; clients receive a `close` event and must reconnect. Acceptable for the use case.
 - **Single instance only.** The `clients` Map is per-process, so the system cannot scale horizontally without external state. See [ADR-0002](docs/decisions/0002-in-memory-state.md) for the path to Redis pub/sub.
-- **Frontend-only rate limiting.** The 5s cooldown and 300-char cap live in the browser. A determined client can bypass both. Server-side limits (per-IP, per-visitorId) would be the next addition.
+- **Rate limits are global, not per IP.** The server enforces a 300-character cap and a 2s gap per visitor, plus a ceiling of 20 messages a minute and 100 a day across all visitors, so the LINE message quota can't be drained ([`lib/limits.js`](lib/limits.js)). Visitor IDs are client-chosen, so a script can still use up the global ceiling and block real visitors until it resets; per-IP limits would need the client IP from Render's proxy headers.
 - **No delivery guarantees.** If LINE returns 5xx or the visitor's WS is closed at the moment a reply arrives, the message is lost. A small in-memory retry queue with TTL would address the LINE side; offline-message storage would address the visitor side.
 - **Reconnection is client-driven.** No server-side keepalive ping/pong; long-idle connections may be closed by Render's proxy.
 

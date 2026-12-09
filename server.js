@@ -11,6 +11,9 @@ const port = process.env.PORT || 3000;
 
 const { sendToLine } = require('./lib/line');
 const { isValidLineSignature } = require('./lib/signature');
+const { createLimiter } = require('./lib/limits');
+
+const limiter = createLimiter();
 
 // Serve static files from the /public directory
 app.use(express.static(path.join(__dirname, 'public')));
@@ -53,12 +56,23 @@ wss.on('connection', (ws, request, visitorId) => {
 			} catch (_) { /* not JSON — fall through to normal handling */ }
 		}
 
-		console.log(`📩 Message from ${visitorId}: ${messageText}`);
-		await sendToLine(visitorId, messageText);
+		// Rejections go back as JSON; Luis's replies always start with "Luis:",
+		// so the page can tell them apart.
+		const text = messageText.trim();
+		const rejected = limiter.check(visitorId, text);
+		if (rejected) {
+			if (rejected !== 'empty') ws.send(JSON.stringify({ type: 'rejected', reason: rejected }));
+			console.warn(`🚫 ${visitorId}: message not forwarded (${rejected})`);
+			return;
+		}
+
+		console.log(`📩 Message from ${visitorId}: ${text}`);
+		await sendToLine(visitorId, text);
 	});
 
     ws.on('close', () => {
         clients.delete(visitorId);
+        limiter.forget(visitorId);
         console.log(`❌ Disconnected: ${visitorId}`);
     });
 });
