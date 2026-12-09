@@ -10,10 +10,12 @@ const server = http.createServer(app);
 const port = process.env.PORT || 3000;
 
 const { sendToLine } = require('./lib/line');
+const { isValidLineSignature } = require('./lib/signature');
 
 // Serve static files from the /public directory
 app.use(express.static(path.join(__dirname, 'public')));
-app.use(bodyParser.json());
+// Keep the raw bytes too: the webhook signature is computed over them.
+app.use(bodyParser.json({ verify: (req, res, buf) => { req.rawBody = buf; } }));
 
 // Process metrics — used during load testing and useful in production
 app.get('/metrics', (req, res) => {
@@ -83,6 +85,21 @@ server.listen(port, () => {
 
 // Webhook endpoint for LINE messages
 app.post('/webhook', async (req, res) => {
+	// Load tests post unsigned webhooks and never talk to LINE, so they skip
+	// the check. Everywhere else a missing secret rejects everything (fail
+	// closed) rather than letting unsigned requests through.
+	if (process.env.LOAD_TEST !== '1') {
+		const secret = process.env.LINE_CHANNEL_SECRET;
+		if (!secret) {
+			console.error('❌ LINE_CHANNEL_SECRET is not set; rejecting webhook.');
+			return res.sendStatus(500);
+		}
+		if (!isValidLineSignature(req.rawBody, req.get('x-line-signature'), secret)) {
+			console.warn('⚠️ Webhook with a missing or invalid signature; rejected.');
+			return res.sendStatus(401);
+		}
+	}
+
 	const events = req.body.events;
 
 	if (!Array.isArray(events)) {

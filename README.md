@@ -90,7 +90,6 @@ path is in [ADR-0002](docs/decisions/0002-in-memory-state.md).
 
 Known and accepted, not hidden:
 
-- **No webhook signature verification.** `/webhook` does not validate the `x-line-signature` HMAC. An attacker who learns the URL can inject arbitrary replies to any connected visitor. Mitigation in production would be HMAC verification + per-request body comparison; deferred because the URL is not advertised and the surface is small.
 - **No persistence.** Server restart drops all active conversations; clients receive a `close` event and must reconnect. Acceptable for the use case.
 - **Single instance only.** The `clients` Map is per-process, so the system cannot scale horizontally without external state. See [ADR-0002](docs/decisions/0002-in-memory-state.md) for the path to Redis pub/sub.
 - **Frontend-only rate limiting.** The 5s cooldown and 300-char cap live in the browser. A determined client can bypass both. Server-side limits (per-IP, per-visitorId) would be the next addition.
