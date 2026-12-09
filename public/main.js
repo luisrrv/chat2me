@@ -1,87 +1,115 @@
 const visitorId = 'visitor-' + Math.random().toString(36).slice(2, 6);
-let socket;
+const WS_URL = `wss://chat2me-backend.onrender.com?visitorId=${visitorId}`;
+// Render's free tier sleeps; past this, say so instead of a bare "connecting".
+const WAKE_HINT_MS = 4000;
 
+let socket;
+let retryTimer = null;
+let sentAny = false;
+
+const chatEl = document.querySelector('.chat');
 const statusEl = document.getElementById('status');
 const chatLogEl = document.getElementById('chatLog');
+const emptyEl = document.getElementById('emptyState');
+const formEl = document.getElementById('composer');
 const msgInputEl = document.getElementById('msgInput');
+const sendBtn = formEl.querySelector('button');
 
-function appendMessage(text, senderId, isSelf = false) {
+function setStatus(state, text) {
+    chatEl.dataset.state = state; // connecting | connected | offline
+    statusEl.textContent = text;
+    updateSendButton();
+}
+
+function updateSendButton() {
+    const open = socket && socket.readyState === WebSocket.OPEN;
+    sendBtn.disabled = !open || msgInputEl.value.trim() === '';
+}
+
+function timeNow() {
+    return new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+function appendMessage(text, isSelf) {
+    emptyEl.hidden = true;
+
     const li = document.createElement('li');
-    li.className = isSelf
-        ? "self-end max-w-[80%] ml-auto flex flex-col items-end"
-        : "max-w-[80%] flex flex-col items-start";
+    li.className = isSelf ? 'msg you' : 'msg luis';
 
     const bubble = document.createElement('div');
+    bubble.className = 'bubble';
     bubble.textContent = text;
-    bubble.className = isSelf
-        ? "bubble bubble-self text-white px-4 py-2 rounded-xl shadow-md"
-        : "bubble bubble-luis text-white px-4 py-2 rounded-xl shadow-sm border border-white/10";
 
-    li.appendChild(bubble);
+    const meta = document.createElement('div');
+    meta.className = 'meta';
+    meta.textContent = isSelf ? `sent · ${timeNow()}` : `Luis · ${timeNow()}`;
 
-    const labelWrapper = document.createElement('div');
-    labelWrapper.className = 'label-wrapper';
-
-    if (!isSelf) {
-        const icon = document.createElement('div');
-        icon.className = 'luis-icon';
-        labelWrapper.appendChild(icon);
-    }
-
-    const label = document.createElement('div');
-    label.textContent = isSelf ? `You (${senderId})` : senderId;
-    label.className = "label text-xs text-gray-400 select-none";
-    labelWrapper.appendChild(label);
-
-    li.appendChild(labelWrapper);
-
+    li.append(bubble, meta);
     chatLogEl.appendChild(li);
     chatLogEl.scrollTop = chatLogEl.scrollHeight;
 }
 
 function connectWithRetry(retries = 5, delay = 3000) {
-    socket = new WebSocket(`wss://chat2me-backend.onrender.com?visitorId=${visitorId}`);
-    statusEl.textContent = "Connecting to server...";
+    retryTimer = null;
+    socket = new WebSocket(WS_URL);
+    setStatus('connecting', 'connecting…');
+    const wakeHint = setTimeout(() => {
+        if (socket.readyState === WebSocket.CONNECTING) {
+            setStatus('connecting', 'waking the server, this can take ~30s…');
+        }
+    }, WAKE_HINT_MS);
 
     socket.onopen = () => {
-        statusEl.textContent = "Connected to server";
+        clearTimeout(wakeHint);
+        setStatus('connected', 'connected · replies arrive here');
     };
 
+    // Luis's replies arrive as "Luis: @visitor-xxxx text"; the tag is only
+    // there for routing, so it's dropped before display.
     socket.onmessage = (event) => {
-        const data = event.data;
+        const data = String(event.data);
         const splitIndex = data.indexOf(':');
-        if (splitIndex !== -1) {
-            const senderId = data.slice(0, splitIndex).trim();
-            const messageText = data.slice(splitIndex + 1).trim();
-            const isSelf = senderId === visitorId;
-            appendMessage(messageText, senderId, isSelf);
-        } else {
-            appendMessage(data, 'Unknown', false);
-        }
+        const text = splitIndex === -1 ? data : data.slice(splitIndex + 1).trim();
+        appendMessage(text.replace(/^@visitor-[a-z0-9]+\s*/i, ''), false);
     };
 
     socket.onerror = () => {
+        clearTimeout(wakeHint);
         if (retries > 0) {
-            statusEl.textContent = `Connection error. Retrying in ${delay / 1000}s...`;
-            setTimeout(() => connectWithRetry(retries - 1, delay * 2), delay);
+            setStatus('connecting', `can't reach the server, retrying in ${delay / 1000}s…`);
+            retryTimer = setTimeout(() => connectWithRetry(retries - 1, delay * 2), delay);
         } else {
-            statusEl.textContent = "Server unavailable. Please try again later.";
+            setStatus('offline', 'server unavailable, please try again later');
         }
     };
 
+    // An error is followed by a close; don't overwrite the retry message.
     socket.onclose = () => {
-        console.log("WebSocket closed.");
-        statusEl.textContent = "Connection lost. Refresh the page to reconnect.";
+        clearTimeout(wakeHint);
+        if (retryTimer || chatEl.dataset.state === 'offline') return;
+        setStatus('offline', 'disconnected · reload to reconnect (starts a new chat)');
     };
 }
 
-connectWithRetry();
-
-function sendMessage() {
+formEl.addEventListener('submit', (event) => {
+    event.preventDefault();
     const msg = msgInputEl.value.trim();
-    if (msg && socket.readyState === WebSocket.OPEN) {
-        socket.send(msg);
-        appendMessage(msg, visitorId, true);
-        msgInputEl.value = '';
-    }
-}
+    if (!msg || !socket || socket.readyState !== WebSocket.OPEN) return;
+    socket.send(msg);
+    appendMessage(msg, true);
+    sentAny = true;
+    msgInputEl.value = '';
+    updateSendButton();
+});
+
+msgInputEl.addEventListener('input', updateSendButton);
+
+// Closing or reloading loses the conversation (a new visitor id), so ask
+// first once something has been sent. Browsers show their own wording.
+window.addEventListener('beforeunload', (event) => {
+    if (!sentAny) return;
+    event.preventDefault();
+    event.returnValue = '';
+});
+
+connectWithRetry();

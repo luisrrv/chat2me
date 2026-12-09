@@ -3,15 +3,16 @@
 
 <head>
     <meta charset="UTF-8" />
-    <title>Luis - Chat</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Chat with Luis</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="description" content="Send Luis an anonymous message. He replies right here while the tab is open." />
     <!-- Mobile browser theming -->
-    <meta name="theme-color" content="#0a0e1a">
+    <meta name="theme-color" content="#0d1512">
     <meta name="apple-mobile-web-app-capable" content="yes">
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
     <meta name="apple-mobile-web-app-title" content="Chat2Me">
-    <meta name="msapplication-navbutton-color" content="#0a0e1a">
-    <meta name="msapplication-TileColor" content="#0a0e1a">
+    <meta name="msapplication-navbutton-color" content="#0d1512">
+    <meta name="msapplication-TileColor" content="#0d1512">
     <!-- favicon -->
     <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png">
@@ -22,27 +23,38 @@
     <script defer src="main.js"></script>
 </head>
 
-<body
-    class="flex flex-col items-center justify-center min-h-screen px-4 py-8 bg-black bg-opacity-60 text-gray-100 font-sans">
-    <div
-        class="chat-container backdrop-blur-xl bg-black/30 border border-white/10 shadow-xl max-w-md w-full p-6 text-gray-100 animate-fade-slide-up">
-        <h1 class="chat-title text-2xl font-semibold text-center drop-shadow">Chat With Me</h1>
-        <div id="status" class="text-xs text-center italic mb-4">Connecting to server...</div>
-        <ul id="chatLog"
-            class="space-y-4 h-64 overflow-y-auto bg-black/30 backdrop-blur rounded-xl p-3 text-sm text-white border border-white/10 shadow-inner">
-        </ul>
-        <div class="floating-input-bar">
-            <input id="msgInput" type="text" placeholder="Type your message..." maxlength="300" />
-            <button onclick="sendMessage()">
-                <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18" />
+<body>
+    <main class="chat" data-state="connecting">
+        <header class="chat-head">
+            <div class="avatar" aria-hidden="true"></div>
+            <div>
+                <h1 class="chat-name">Luis</h1>
+                <p class="chat-status" id="status" role="status" aria-live="polite">connecting…</p>
+            </div>
+        </header>
+
+        <p class="notice">
+            <strong>I reply right here, as soon as I can.</strong>
+            Keep this tab open: closing or reloading starts a new chat.
+        </p>
+
+        <ol id="chatLog" class="log" aria-label="Conversation" aria-live="polite">
+            <li class="empty" id="emptyState">Say hi, ask anything. No name or login needed.</li>
+        </ol>
+
+        <form class="composer" id="composer" autocomplete="off">
+            <label class="sr-only" for="msgInput">Message</label>
+            <input id="msgInput" type="text" placeholder="Write a message…" maxlength="300" enterkeyhint="send" />
+            <button type="submit" aria-label="Send" disabled>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"
+                    stroke-linejoin="round" aria-hidden="true">
+                    <path d="M12 19V5M5 12l7-7 7 7" />
                 </svg>
             </button>
-        </div>
-    </div>
-    <div class="footer text-xs text-white opacity-25 mt-2">
-        <p>by <a href="https://github.com/luisrrv" class="underline" target="_blank">luisrrv</a></p>
-    </div>
+        </form>
+
+        <p class="foot">anonymous · nothing is stored · by <a href="https://lrod.dev" target="_blank" rel="noopener">luisrrv</a></p>
+    </main>
 </body>
 
 </html>
