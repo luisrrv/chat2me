@@ -78,7 +78,7 @@ function connectWithRetry(retries = 5, delay = 3000) {
     setStatus('connecting', 'connecting…');
     const wakeHint = setTimeout(() => {
         if (socket.readyState === WebSocket.CONNECTING) {
-            setStatus('connecting', 'waking the server, this can take ~30s…');
+            setStatus('connecting', 'waking the server, this can take up to a minute…');
         }
     }, WAKE_HINT_MS);
 
