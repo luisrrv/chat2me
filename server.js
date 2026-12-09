@@ -93,7 +93,7 @@ app.post('/webhook', async (req, res) => {
 		if (event.type !== 'message' || event.message.type !== 'text') continue;
 
 		const replyText = event.message.text.trim();
-		const match = replyText.match(/^@visitor-([a-z0-9]+)\s+(.*)/i);
+		const match = replyText.match(/^@visitor-([a-z0-9]+)\s+(.*)/is);
 
 		if (!match) {
 			console.warn(`⚠️ Reply has no @visitor- prefix; ignoring: "${replyText}"`);
