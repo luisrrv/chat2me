@@ -1,2 +1,9 @@
 [build]
   publish = "public"
+
+# The old Netlify address keeps working but sends visitors to the real domain.
+[[redirects]]
+  from = "https://anon2me.netlify.app/*"
+  to = "https://chat.lrod.dev/:splat"
+  status = 301
+  force = true

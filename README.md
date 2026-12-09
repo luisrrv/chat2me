@@ -6,7 +6,7 @@ A public-facing web chat that bridges anonymous visitors to my private LINE acco
 
 ![Chat2Me screenshot](docs/screenshot.png)
 
-**Live:** [anon2me.netlify.app](https://anon2me.netlify.app)  ·  **Stack:** Node.js · Express · `ws` · LINE Messaging API · Netlify (frontend) · Render (backend)
+**Live:** [chat.lrod.dev](https://chat.lrod.dev)  ·  **Stack:** Node.js · Express · `ws` · LINE Messaging API · Netlify (frontend) · Render (backend)
 
 > **Note:** backend hosted on Render's free tier — first request after idle may take ~30s to wake.
 
